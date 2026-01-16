@@ -65,20 +65,21 @@ func main() {
 			logger.Fatalf("failed to chdir to %s. %s", pluginsDir, err.Error())
 		}
 
-		address, err := net.ResolveTCPAddr("tcp", "127.0.0.1:0")
-		if err != nil {
-			logger.Fatalf("failed to start server.")
+		sockPath := "/tmp/gauge-html-report.sock"
+		// Remove existing socket file if it exists
+		if err := os.Remove(sockPath); err != nil && !os.IsNotExist(err) {
+			logger.Fatalf("failed to remove existing socket: %v", err)
 		}
-		l, err := net.ListenTCP("tcp", address)
+		l, err := net.Listen("unix", sockPath)
 		if err != nil {
-			logger.Fatalf("failed to start server.")
+			logger.Fatalf("failed to start server: %v", err)
 		}
 		mSize := env.GetMaxMessageSize()
 		logger.Debugf("Setting MaxRecvMsgSize = %d MB", mSize)
 		server := grpc.NewServer(grpc.MaxRecvMsgSize(mSize * 1024 * 1024))
 		h := &handler{server: server}
 		gauge_messages.RegisterReporterServer(server, h)
-		logger.Infof("Listening on port:%d", l.Addr().(*net.TCPAddr).Port)
+		logger.Infof("Listening on port:unix:%s", sockPath)
 		err = server.Serve(l)
 		if err != nil {
 			logger.Fatalf("failed to start server. %s", err.Error())
